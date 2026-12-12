@@ -175,14 +175,16 @@
             const spikeAtTop=item.side==='top';
             const overlaps=px+size*.78>item.x&&px+size*.22<item.x+size*1.1;
             if(spikeAtTop){
-              const ceilingBase=size*5.2;
-              const ceilingTip=size*3.95;
-              const playerTop=jumpY+size;
-              if(overlaps&&playerTop>ceilingTip&&jumpY<ceilingBase){
-                const relativeHeight=Math.max(0,Math.min(1,(playerTop-ceilingTip)/(ceilingBase-ceilingTip)));
-                const triangleHalfWidth=size*.55*(1-relativeHeight);
-                const playerCenter=px+size*.5;
-                if(Math.abs(playerCenter-(item.x+size*.55))<triangleHalfWidth+size*.12){stopRun(false);return;}
+              if(gameMode==='ship'||gameMode==='ball'){
+                const ceilingBase=size*5.2;
+                const ceilingTip=size*3.95;
+                const playerTop=jumpY+size;
+                if(overlaps&&playerTop>ceilingTip&&jumpY<ceilingBase){
+                  const relativeHeight=Math.max(0,Math.min(1,(playerTop-ceilingTip)/(ceilingBase-ceilingTip)));
+                  const triangleHalfWidth=size*.55*(1-relativeHeight);
+                  const playerCenter=px+size*.5;
+                  if(Math.abs(playerCenter-(item.x+size*.55))<triangleHalfWidth+size*.12){stopRun(false);return;}
+                }
               }
             }else if(overlaps&&jumpY<size*1.25){stopRun(false);return;}
             continue;
