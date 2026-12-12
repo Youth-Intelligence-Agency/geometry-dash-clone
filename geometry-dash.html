@@ -104,7 +104,7 @@
       const levelsEl=document.getElementById('levels');
       let levelIndex=0, track=tracks[0], objects=[], state='ready', position=0, jumpY=0, velocity=0, platformHeight=0, platformObject=null, lastTime=0, audio=null, musicTimer=null, beatCount=0, soundOn=true, attempts=1, particles=[];
       const gravity=1900, playerScreenX=.23;
-      const jumpVelocity=()=>Math.sqrt(4*gravity*Math.max(22,Math.min(34,canvas.clientHeight*.085)));
+      const jumpVelocity=()=>Math.sqrt(5.5*gravity*Math.max(22,Math.min(34,canvas.clientHeight*.085)));
       const bests=JSON.parse(localStorage.getItem('pulseRunnerBests')||'[0,0,0]');
       const $=id=>document.getElementById(id);
       function buildLevels(){
