@@ -180,22 +180,29 @@
             continue;
           }
           if(gameMode==='ship'||gameMode==='ball'){
-            const blockWidth=size*1.05*(item.segments||1), blockHeight=size*(item.y||0)*1.12;
+            const blockWidth=size*1.05*(item.segments||1);
+            const blockBottom=item.y?size*(item.y||0)*1.12:0;
+            const blockTop=blockBottom+size*1.12;
             const horizontalOverlap=px+size*.82>item.x&&px+size*.18<item.x+blockWidth;
-            const verticalOverlap=jumpY+size*.82>0&&jumpY+size*.18<blockHeight;
-            if(horizontalOverlap&&verticalOverlap){
-              jumpY=blockHeight;
+            const touchingTop=previousJumpY>=blockTop&&jumpY<=blockTop&&horizontalOverlap;
+            if(touchingTop){
+              jumpY=blockTop;
               velocity=0;
               if(gameMode==='ball'){ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
+              continue;
             }
+            const verticalOverlap=jumpY+size>blockBottom&&jumpY<blockTop&&horizontalOverlap;
+            if(verticalOverlap){stopRun(false);return;}
             continue;
           }
           if(gameMode!=='cube')continue;
-          const blockWidth=size*1.05*(item.segments||1), blockHeight=size*(item.y||0)*1.12;
+          const blockWidth=size*1.05*(item.segments||1);
+          const blockBottom=item.y?size*(item.y||0)*1.12:0;
+          const blockTop=blockBottom+size*1.12;
           const overlaps=px+size>item.x&&px<item.x+blockWidth;
-          const landed=overlaps&&velocity<0&&previousJumpY>=blockHeight&&jumpY<=blockHeight;
-          if(landed){jumpY=blockHeight;velocity=0;platformHeight=blockHeight;platformObject=item;continue;}
-          if(overlaps&&jumpY<blockHeight&&jumpY+size>0){stopRun(false);return;}
+          const landed=overlaps&&velocity<0&&previousJumpY>=blockTop&&jumpY<=blockTop;
+          if(landed){jumpY=blockTop;velocity=0;platformHeight=blockTop;platformObject=item;continue;}
+          if(overlaps&&jumpY<blockTop&&jumpY+size>blockBottom){stopRun(false);return;}
         }
         if(gameMode==='cube'&&jumpHeld&&state==='running'&&jumpY<=platformHeight+1&&velocity<=0){velocity=jumpVelocity();platformHeight=0;platformObject=null;tone(520,.09,'sine',.035);}
         if(position>=track.length){position=track.length;stopRun(true);return;} const pct=Math.min(100,Math.floor(position/track.length*100)); $('progressText').textContent=pct; $('progressBar').style.width=`${pct}%`;
