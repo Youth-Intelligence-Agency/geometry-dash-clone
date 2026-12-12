@@ -160,13 +160,13 @@
         }else if(gameMode==='ship'){
           velocity+=((jumpHeld?gravity*1.05:-gravity*.72))*dt;
           jumpY+=velocity*dt;
-          if(jumpY<0){jumpY=0;velocity=Math.max(velocity,80);}if(jumpY>size*5.2){jumpY=size*5.2;velocity=Math.min(velocity,-80);}
+          if(jumpY<0){jumpY=0;velocity=Math.max(velocity,80);}if(jumpY>size*7.2){jumpY=size*7.2;velocity=Math.min(velocity,-80);}
         }else if(gameMode==='ball'){
           if(!ballOnSurface)velocity-=ballGravity*gravity*.72*dt;
           jumpY+=velocity*dt;
           ballOnSurface=false;
           if(jumpY<0){jumpY=0;velocity=0;ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
-          if(jumpY>size*5.2){jumpY=size*5.2;velocity=0;ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
+          if(jumpY>size*7.2){jumpY=size*7.2;velocity=0;ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
         }
         if(platformObject&&(px+size<=platformObject.x||px>=platformObject.x+size*1.05*(platformObject.segments||1))){platformObject=null;platformHeight=0;}
         for(const item of objects){
@@ -186,7 +186,14 @@
                   if(Math.abs(playerCenter-(item.x+size*.55))<triangleHalfWidth+size*.12){stopRun(false);return;}
                 }
               }
-            }else if(overlaps&&jumpY<size*1.25){stopRun(false);return;}
+            }else{
+              const playerBottom=jumpY;
+              const playerCenterX=px+size*.5;
+              const spikeLeft=item.x+size*.14;
+              const spikeRight=item.x+size*.96;
+              const playerOverSpike=playerCenterX>spikeLeft&&playerCenterX<spikeRight&&overlaps;
+              if(playerOverSpike&&playerBottom<size*1.25){stopRun(false);return;}
+            }
             continue;
           }
           if(gameMode==='ship'||gameMode==='ball'){
