@@ -164,13 +164,9 @@
             const horizontalOverlap=px+size*.82>item.x&&px+size*.18<item.x+blockWidth;
             const verticalOverlap=jumpY+size*.82>0&&jumpY+size*.18<blockHeight;
             if(horizontalOverlap&&verticalOverlap){
-              if(gameMode==='ball'){
-                const wasAbove=previousJumpY>=blockHeight;
-                const wasBelow=previousJumpY+size<=0;
-                if(ballGravity===1&&wasAbove&&velocity<=0){jumpY=blockHeight;velocity=0;ballOnSurface=true;continue;}
-                if(ballGravity===-1&&wasBelow&&velocity>=0){jumpY=-size;velocity=0;ballOnSurface=true;continue;}
-              }
-              stopRun(false);return;
+              jumpY=blockHeight;
+              velocity=0;
+              if(gameMode==='ball')ballOnSurface=true;
             }
             continue;
           }
