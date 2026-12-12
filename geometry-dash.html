@@ -156,16 +156,23 @@
           if(item.type==='orb'||item.type.endsWith('Portal')||position<portalSafeUntil)continue;
           if(item.type==='spike'){
             const overlaps=px+size*.78>item.x&&px+size*.22<item.x+size*1.1;
-            if(overlaps&&jumpY<size*1.2){stopRun(false);return;}
+            if(overlaps&&jumpY<size*1.25){stopRun(false);return;}
             continue;
           }
-          if(gameMode==='ball'){
+          if(gameMode==='ship'||gameMode==='ball'){
             const blockWidth=size*1.05*(item.segments||1), blockHeight=size*1.12;
-            const horizontalOverlap=px+size>item.x&&px<item.x+blockWidth;
-            if(!horizontalOverlap)continue;
-            if(ballGravity===1&&jumpY<=blockHeight&&jumpY+size>0){jumpY=blockHeight;velocity=0;ballOnSurface=true;continue;}
-            if(ballGravity===-1&&jumpY>=size*5.2-blockHeight&&jumpY-size<blockHeight){jumpY=size*5.2-blockHeight;velocity=0;ballOnSurface=true;continue;}
-            stopRun(false);return;
+            const horizontalOverlap=px+size*.82>item.x&&px+size*.18<item.x+blockWidth;
+            const verticalOverlap=jumpY+size*.82>0&&jumpY+size*.18<blockHeight;
+            if(horizontalOverlap&&verticalOverlap){
+              if(gameMode==='ball'){
+                const wasAbove=previousJumpY>=blockHeight;
+                const wasBelow=previousJumpY+size<=0;
+                if(ballGravity===1&&wasAbove&&velocity<=0){jumpY=blockHeight;velocity=0;ballOnSurface=true;continue;}
+                if(ballGravity===-1&&wasBelow&&velocity>=0){jumpY=-size;velocity=0;ballOnSurface=true;continue;}
+              }
+              stopRun(false);return;
+            }
+            continue;
           }
           if(gameMode!=='cube')continue;
           const blockWidth=size*1.05*(item.segments||1), blockHeight=size*1.12;
