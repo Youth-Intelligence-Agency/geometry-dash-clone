@@ -102,7 +102,7 @@
       const canvas=document.getElementById('game'), ctx=canvas.getContext('2d'), stage=document.getElementById('stage');
       const overlay=document.getElementById('overlay'), startButton=document.getElementById('startButton');
       const levelsEl=document.getElementById('levels');
-      let levelIndex=0, track=tracks[0], objects=[], state='ready', position=0, jumpY=0, velocity=0, platformHeight=0, platformObject=null, lastTime=0, audio=null, musicTimer=null, beatCount=0, soundOn=true, attempts=1, particles=[];
+      let levelIndex=0, track=tracks[0], objects=[], state='ready', position=0, jumpY=0, velocity=0, platformHeight=0, platformObject=null, jumpHeld=false, lastTime=0, audio=null, musicTimer=null, beatCount=0, soundOn=true, attempts=1, particles=[];
       const gravity=1900, playerScreenX=.23;
       const jumpVelocity=()=>Math.sqrt(5.5*gravity*Math.max(22,Math.min(34,canvas.clientHeight*.085)));
       const bests=JSON.parse(localStorage.getItem('pulseRunnerBests')||'[0,0,0]');
@@ -118,7 +118,7 @@
         for(let i=0;i<18;i++) objects.push({type:'orb',x:600+i*235,passed:true,offset:Math.sin(i*2.7)*26});
         objects.sort((a,b)=>a.x-b.x);
       }
-      function selectLevel(index){ stopMusic(); state='ready'; levelIndex=index; track=tracks[index]; $('stageName').textContent=track.name; $('bestLevel').textContent=`LEVEL 0${index+1}`; $('bestValue').textContent=`${bests[index]}%`; $('messageTitle').textContent='READY?'; $('messageText').textContent='Ein eigener Rhythmus, drei neue Strecken. Springe mit Leertaste, Pfeil nach oben, Mausklick oder Touch.'; startButton.textContent='RUN STARTEN'; overlay.hidden=false; $('progressText').textContent='0'; $('progressBar').style.width='0%'; buildLevels(); buildObjects(); position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; draw(); }
+      function selectLevel(index){ stopMusic(); jumpHeld=false; state='ready'; levelIndex=index; track=tracks[index]; $('stageName').textContent=track.name; $('bestLevel').textContent=`LEVEL 0${index+1}`; $('bestValue').textContent=`${bests[index]}%`; $('messageTitle').textContent='READY?'; $('messageText').textContent='Ein eigener Rhythmus, drei neue Strecken. Springe mit Leertaste, Pfeil nach oben, Mausklick oder Touch.'; startButton.textContent='RUN STARTEN'; overlay.hidden=false; $('progressText').textContent='0'; $('progressBar').style.width='0%'; buildLevels(); buildObjects(); position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; draw(); }
       function resize(){ const rect=stage.getBoundingClientRect(), ratio=Math.min(devicePixelRatio||1,2); canvas.width=Math.round(rect.width*ratio); canvas.height=Math.round(rect.height*ratio); ctx.setTransform(ratio,0,0,ratio,0,0); draw(); }
       function audioContext(){ if(!audio){ const Audio=window.AudioContext||window.webkitAudioContext; if(Audio) audio=new Audio(); } if(audio?.state==='suspended') audio.resume(); return audio; }
       function tone(freq,duration,wave='sine',volume=.06,at){ if(!soundOn)return; const ac=audioContext(); if(!ac)return; const when=at??ac.currentTime; const osc=ac.createOscillator(), gain=ac.createGain(); osc.type=wave; osc.frequency.setValueAtTime(freq,when); gain.gain.setValueAtTime(volume,when); gain.gain.exponentialRampToValueAtTime(.001,when+duration); osc.connect(gain); gain.connect(ac.destination); osc.start(when); osc.stop(when+duration); }
@@ -127,7 +127,7 @@
       function stopMusic(){ if(musicTimer){clearInterval(musicTimer);musicTimer=null;} }
       function jump(){ if(state==='running'&&jumpY<=platformHeight+1){velocity=jumpVelocity();platformHeight=0;platformObject=null;tone(520,.09,'sine',.035);} else if(state==='ready'){startRun();velocity=jumpVelocity();tone(520,.09,'sine',.035);} else if(state==='dead'||state==='won') startRun(); }
       function startRun(){ audioContext(); state='running'; position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; lastTime=performance.now(); objects.forEach(item=>{if(item.type!=='orb')item.passed=false;}); overlay.hidden=true; startMusic(); requestAnimationFrame(loop); }
-      function stopRun(won){ if(state!=='running')return; state=won?'won':'dead'; stopMusic(); const percent=Math.min(100,Math.floor(position/track.length*100)); if(percent>bests[levelIndex]){bests[levelIndex]=percent;localStorage.setItem('pulseRunnerBests',JSON.stringify(bests));} $('bestValue').textContent=`${bests[levelIndex]}%`; $('messageTitle').textContent=won?'LEVEL CLEAR!':'CRASH!'; $('messageText').textContent=won?`Stark gelaufen. ${track.name} ist geschafft.`:`${percent}% geschafft. Der Beat wartet auf deinen nächsten Versuch.`; startButton.textContent=won?'NOCHMAL SPIELEN':'ERNEUT VERSUCHEN'; $('progressText').textContent=percent; $('progressBar').style.width=`${percent}%`; overlay.hidden=false; draw(); }
+      function stopRun(won){ if(state!=='running')return; jumpHeld=false; state=won?'won':'dead'; stopMusic(); const percent=Math.min(100,Math.floor(position/track.length*100)); if(percent>bests[levelIndex]){bests[levelIndex]=percent;localStorage.setItem('pulseRunnerBests',JSON.stringify(bests));} $('bestValue').textContent=`${bests[levelIndex]}%`; $('messageTitle').textContent=won?'LEVEL CLEAR!':'CRASH!'; $('messageText').textContent=won?`Stark gelaufen. ${track.name} ist geschafft.`:`${percent}% geschafft. Der Beat wartet auf deinen nächsten Versuch.`; startButton.textContent=won?'NOCHMAL SPIELEN':'ERNEUT VERSUCHEN'; $('progressText').textContent=percent; $('progressBar').style.width=`${percent}%`; overlay.hidden=false; draw(); }
       function loop(now){ if(state!=='running')return; const dt=Math.min((now-lastTime)/1000,.033); lastTime=now; update(dt); draw(); if(state==='running')requestAnimationFrame(loop); }
       function update(dt){
         position+=track.speed*dt;
@@ -149,6 +149,7 @@
           if(landed){jumpY=blockHeight;velocity=0;platformHeight=blockHeight;platformObject=item;continue;}
           if(overlaps&&jumpY<blockHeight&&jumpY+size>0){stopRun(false);return;}
         }
+        if(jumpHeld&&state==='running'&&jumpY<=platformHeight+1&&velocity<=0){velocity=jumpVelocity();platformHeight=0;platformObject=null;tone(520,.09,'sine',.035);}
         if(position>=track.length){position=track.length;stopRun(true);return;} const pct=Math.min(100,Math.floor(position/track.length*100)); $('progressText').textContent=pct; $('progressBar').style.width=`${pct}%`;
         if(Math.random()<.25)particles.push({x:canvas.clientWidth*playerScreenX+size/2,y:canvas.clientHeight*.78-jumpY+Math.random()*size*.6,life:.45,color:track.colors[2]}); particles=particles.filter(p=>p.life>0); particles.forEach(p=>{p.life-=dt;p.x-=track.speed*dt*.2;}); }
       function draw(){ const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return; const ground=h*.79, size=Math.max(22,Math.min(34,h*.085)), px=w*playerScreenX, worldX=position+px; const colors=track.colors;
@@ -162,8 +163,13 @@
         if(state==='running'){ctx.strokeStyle=colors[2]+'66';ctx.beginPath();ctx.moveTo(0,ground+12);ctx.lineTo(w,ground+12);ctx.stroke();}}
       function restart(){attempts++;$('attempts').textContent=`VERSUCH ${String(attempts).padStart(2,'0')}`;$('attemptValue').textContent=String(attempts).padStart(2,'0');startRun();}
       startButton.addEventListener('click',()=>{if(state==='ready')startRun();else restart();});
-      canvas.addEventListener('pointerdown',event=>{event.preventDefault();jump();});
-      window.addEventListener('keydown',event=>{if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();if(!event.repeat)jump();}if(event.code==='KeyR'){event.preventDefault();if(state==='running')stopRun(false);restart();}});
+      canvas.addEventListener('pointerdown',event=>{event.preventDefault();jumpHeld=true;jump();});
+      canvas.addEventListener('pointerleave',()=>{jumpHeld=false;});
+      window.addEventListener('pointerup',()=>{jumpHeld=false;});
+      window.addEventListener('pointercancel',()=>{jumpHeld=false;});
+      window.addEventListener('keydown',event=>{if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();jumpHeld=true;if(!event.repeat)jump();}if(event.code==='KeyR'){event.preventDefault();jumpHeld=false;if(state==='running')stopRun(false);restart();}});
+      window.addEventListener('keyup',event=>{if(['Space','ArrowUp','KeyW'].includes(event.code))jumpHeld=false;});
+      window.addEventListener('blur',()=>{jumpHeld=false;});
       $('audioButton').addEventListener('click',()=>{soundOn=!soundOn;$('audioButton').style.color=soundOn?'var(--lime)':'var(--muted)';if(!soundOn)stopMusic();else if(state==='running')startMusic();});
       $('fullButton').addEventListener('click',()=>{if(!document.fullscreenElement) $('shell').requestFullscreen?.();else document.exitFullscreen?.();});
       window.addEventListener('resize',resize);
