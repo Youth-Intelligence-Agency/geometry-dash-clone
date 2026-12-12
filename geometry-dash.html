@@ -84,7 +84,7 @@
           <div class="stage-foot"><div class="keyhelp"><kbd>SPACE</kbd><kbd>↑</kbd><span>SPRINGEN</span><kbd style="margin-left:7px">R</kbd><span>NEUSTART</span></div><span id="attempts">VERSUCH 01</span></div>
         </section>
         <aside class="side">
-          <div class="label"><span>Strecke wählen</span><span>03 LEVEL</span></div><div class="level-list" id="levels"></div>
+          <div class="label"><span>Strecke wählen</span><span>04 LEVEL</span></div><div class="level-list" id="levels"></div>
           <div class="divider"></div><div class="label"><span>Persönliche Bestleistung</span><span id="bestLevel">LEVEL 01</span></div>
           <div class="stats"><div class="stat"><small>Bestwert</small><strong id="bestValue">0%</strong></div><div class="stat"><small>Versuche</small><strong id="attemptValue">01</strong></div></div>
           <p class="hint">Der Beat wird live aus synthetischen Sounds erzeugt. Alle Strecken und Klänge sind eigens für dieses Spiel erstellt.</p>
@@ -97,7 +97,8 @@
       const tracks = [
         { name:'NEON HARBOR', style:'SYNTH / 112 BPM / 1X', bpm:112, speed:270, length:4900, colors:['#102b3b','#1a5864','#59e2df','#c8ff55'], pattern:['s','s','b','s','s','s','b','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s'] },
         { name:'CIRCUIT BREAKER', style:'ELECTRO / 128 BPM / 1X', bpm:128, speed:270, length:5300, colors:['#2a1839','#62305e','#fa75b8','#66f2da'], pattern:['s','b','s','s','b','s','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b'] },
-        { name:'SOLAR FLARE', style:'BREAKS / 140 BPM / 1X', bpm:140, speed:270, length:5700, colors:['#382218','#774027','#ffba52','#ffe879'], pattern:['b','s','s','b','s','b','s','s','s','b','s','s','b','s','b','s','s','b','s','s','s','b','b','s','s','b','s','b','s','s','b','s','b','s','s','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b'] }
+        { name:'SOLAR FLARE', style:'BREAKS / 140 BPM / 1X', bpm:140, speed:270, length:5700, colors:['#382218','#774027','#ffba52','#ffe879'], pattern:['b','s','s','b','s','b','s','s','s','b','s','s','b','s','b','s','s','b','s','s','s','b','b','s','s','b','s','b','s','s','b','s','b','s','s','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b'] },
+        { name:'VOLTAGE LOCK', style:'CUBE / SHIP / BALL / 150 BPM', bpm:150, speed:270, length:6200, colors:['#20152f','#513b79','#8b7cff','#ff83c2'], layout:'voltage', pattern:['s','b','s','s','b','s','s','b','s','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b'] }
       ];
       const canvas=document.getElementById('game'), ctx=canvas.getContext('2d'), stage=document.getElementById('stage');
       const overlay=document.getElementById('overlay'), startButton=document.getElementById('startButton');
@@ -105,23 +106,35 @@
       let levelIndex=0, track=tracks[0], objects=[], state='ready', position=0, jumpY=0, velocity=0, platformHeight=0, platformObject=null, jumpHeld=false, ballJustFlipped=false, gameMode='cube', ballGravity=1, ballOnSurface=false, portalSafeUntil=0, lastTime=0, audio=null, musicTimer=null, beatCount=0, soundOn=true, attempts=1, particles=[];
       const gravity=1900, playerScreenX=.23;
       const jumpVelocity=()=>Math.sqrt(5.5*gravity*Math.max(22,Math.min(34,canvas.clientHeight*.085)));
-      const bests=JSON.parse(localStorage.getItem('pulseRunnerBests')||'[0,0,0]');
+      const bests=JSON.parse(localStorage.getItem('pulseRunnerBests')||'[0,0,0,0]');
+      while(bests.length<4)bests.push(0);
       const $=id=>document.getElementById(id);
       function buildLevels(){
         levelsEl.innerHTML=tracks.map((item,index)=>`<button class="level${index===levelIndex?' active':''}" data-level="${index}"><span class="level-number">0${index+1}</span><span><strong>${item.name}</strong><small>${item.style}</small></span><span class="bpm">${item.bpm}</span></button>`).join('');
         levelsEl.querySelectorAll('[data-level]').forEach(button=>button.addEventListener('click',()=>selectLevel(Number(button.dataset.level))));
       }
       function buildObjects(){
-        const obstaclePattern=track.pattern.filter((_,index)=>index%6===0).map((type,index)=>index%2===1||type==='b'?'block':'spike');
-        const spacing=track.length/(obstaclePattern.length+2); objects=[];
-        obstaclePattern.forEach((type,index)=>objects.push({type,x:460+index*spacing,segments:type==='block'?3:1,passed:false}));
-        objects.push({type:'shipPortal',x:800,passed:true});
-        objects.push({type:'ballPortal',x:1900,passed:true});
-        objects.push({type:'cubePortal',x:3300,passed:true});
+        objects=[];
+        if(track.layout==='voltage'){
+          [620,760,920,1080,1240,1400].forEach((x,index)=>objects.push({type:index%3===1?'block':'spike',x,segments:index%3===1?2:1,passed:false}));
+          [1550,1700,1880,2050,2220,2400,2580].forEach((x,index)=>objects.push({type:index%2===0?'spike':'block',x,segments:index%2===0?1:2,passed:false}));
+          [2820,2960,3120,3280,3440,3600,3760].forEach((x,index)=>objects.push({type:index%3===1?'spike':'block',x,segments:index%3===1?1:2,passed:false}));
+          [4040,4200,4380,4540,4700,4880,5060,5240,5420,5600].forEach((x,index)=>objects.push({type:index%4===2?'block':'spike',x,segments:index%4===2?2:1,passed:false}));
+          objects.push({type:'shipPortal',x:1500,passed:true});
+          objects.push({type:'ballPortal',x:2700,passed:true});
+          objects.push({type:'cubePortal',x:3980,passed:true});
+        }else{
+          const obstaclePattern=track.pattern.filter((_,index)=>index%6===0).map((type,index)=>index%2===1||type==='b'?'block':'spike');
+          const spacing=track.length/(obstaclePattern.length+2);
+          obstaclePattern.forEach((type,index)=>objects.push({type,x:460+index*spacing,segments:type==='block'?3:1,passed:false}));
+          objects.push({type:'shipPortal',x:800,passed:true});
+          objects.push({type:'ballPortal',x:1900,passed:true});
+          objects.push({type:'cubePortal',x:3300,passed:true});
+        }
         for(let i=0;i<18;i++) objects.push({type:'orb',x:600+i*235,passed:true,offset:Math.sin(i*2.7)*26});
         objects.sort((a,b)=>a.x-b.x);
       }
-      function selectLevel(index){ stopMusic(); jumpHeld=false; ballJustFlipped=false; gameMode='cube'; ballGravity=1; ballOnSurface=false; portalSafeUntil=0; state='ready'; levelIndex=index; track=tracks[index]; $('stageName').textContent=track.name; $('modeText').textContent='CUBE'; $('bestLevel').textContent=`LEVEL 0${index+1}`; $('bestValue').textContent=`${bests[index]}%`; $('messageTitle').textContent='READY?'; $('messageText').textContent='Ein eigener Rhythmus, drei neue Strecken. Springe mit Leertaste, Pfeil nach oben, Mausklick oder Touch.'; startButton.textContent='RUN STARTEN'; overlay.hidden=false; $('progressText').textContent='0'; $('progressBar').style.width='0%'; buildLevels(); buildObjects(); position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; draw(); }
+      function selectLevel(index){ stopMusic(); jumpHeld=false; ballJustFlipped=false; gameMode='cube'; ballGravity=1; ballOnSurface=false; portalSafeUntil=0; state='ready'; levelIndex=index; track=tracks[index]; $('stageName').textContent=track.name; $('modeText').textContent='CUBE'; $('bestLevel').textContent=`LEVEL 0${index+1}`; $('bestValue').textContent=`${bests[index]}%`; $('messageTitle').textContent='READY?'; $('messageText').textContent=track.layout==='voltage'?'Eigenes Multi-Modus-Level: Cube-Intro, Ship-Strecke, Ball-Gravitationswechsel und Cube-Finale.':'Ein eigener Rhythmus, drei neue Strecken. Springe mit Leertaste, Pfeil nach oben, Mausklick oder Touch.'; startButton.textContent='RUN STARTEN'; overlay.hidden=false; $('progressText').textContent='0'; $('progressBar').style.width='0%'; buildLevels(); buildObjects(); position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; draw(); }
       function resize(){ const rect=stage.getBoundingClientRect(), ratio=Math.min(devicePixelRatio||1,2); canvas.width=Math.round(rect.width*ratio); canvas.height=Math.round(rect.height*ratio); ctx.setTransform(ratio,0,0,ratio,0,0); draw(); }
       function audioContext(){ if(!audio){ const Audio=window.AudioContext||window.webkitAudioContext; if(Audio) audio=new Audio(); } if(audio?.state==='suspended') audio.resume(); return audio; }
       function tone(freq,duration,wave='sine',volume=.06,at){ if(!soundOn)return; const ac=audioContext(); if(!ac)return; const when=at??ac.currentTime; const osc=ac.createOscillator(), gain=ac.createGain(); osc.type=wave; osc.frequency.setValueAtTime(freq,when); gain.gain.setValueAtTime(volume,when); gain.gain.exponentialRampToValueAtTime(.001,when+duration); osc.connect(gain); gain.connect(ac.destination); osc.start(when); osc.stop(when+duration); }
