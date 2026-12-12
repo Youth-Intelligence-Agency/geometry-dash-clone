@@ -102,7 +102,7 @@
       const canvas=document.getElementById('game'), ctx=canvas.getContext('2d'), stage=document.getElementById('stage');
       const overlay=document.getElementById('overlay'), startButton=document.getElementById('startButton');
       const levelsEl=document.getElementById('levels');
-      let levelIndex=0, track=tracks[0], objects=[], state='ready', position=0, jumpY=0, velocity=0, platformHeight=0, platformObject=null, jumpHeld=false, gameMode='cube', ballGravity=1, ballOnSurface=false, portalSafeUntil=0, lastTime=0, audio=null, musicTimer=null, beatCount=0, soundOn=true, attempts=1, particles=[];
+      let levelIndex=0, track=tracks[0], objects=[], state='ready', position=0, jumpY=0, velocity=0, platformHeight=0, platformObject=null, jumpHeld=false, ballJustFlipped=false, gameMode='cube', ballGravity=1, ballOnSurface=false, portalSafeUntil=0, lastTime=0, audio=null, musicTimer=null, beatCount=0, soundOn=true, attempts=1, particles=[];
       const gravity=1900, playerScreenX=.23;
       const jumpVelocity=()=>Math.sqrt(5.5*gravity*Math.max(22,Math.min(34,canvas.clientHeight*.085)));
       const bests=JSON.parse(localStorage.getItem('pulseRunnerBests')||'[0,0,0]');
@@ -121,15 +121,15 @@
         for(let i=0;i<18;i++) objects.push({type:'orb',x:600+i*235,passed:true,offset:Math.sin(i*2.7)*26});
         objects.sort((a,b)=>a.x-b.x);
       }
-      function selectLevel(index){ stopMusic(); jumpHeld=false; gameMode='cube'; ballGravity=1; ballOnSurface=false; portalSafeUntil=0; state='ready'; levelIndex=index; track=tracks[index]; $('stageName').textContent=track.name; $('modeText').textContent='CUBE'; $('bestLevel').textContent=`LEVEL 0${index+1}`; $('bestValue').textContent=`${bests[index]}%`; $('messageTitle').textContent='READY?'; $('messageText').textContent='Ein eigener Rhythmus, drei neue Strecken. Springe mit Leertaste, Pfeil nach oben, Mausklick oder Touch.'; startButton.textContent='RUN STARTEN'; overlay.hidden=false; $('progressText').textContent='0'; $('progressBar').style.width='0%'; buildLevels(); buildObjects(); position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; draw(); }
+      function selectLevel(index){ stopMusic(); jumpHeld=false; ballJustFlipped=false; gameMode='cube'; ballGravity=1; ballOnSurface=false; portalSafeUntil=0; state='ready'; levelIndex=index; track=tracks[index]; $('stageName').textContent=track.name; $('modeText').textContent='CUBE'; $('bestLevel').textContent=`LEVEL 0${index+1}`; $('bestValue').textContent=`${bests[index]}%`; $('messageTitle').textContent='READY?'; $('messageText').textContent='Ein eigener Rhythmus, drei neue Strecken. Springe mit Leertaste, Pfeil nach oben, Mausklick oder Touch.'; startButton.textContent='RUN STARTEN'; overlay.hidden=false; $('progressText').textContent='0'; $('progressBar').style.width='0%'; buildLevels(); buildObjects(); position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; draw(); }
       function resize(){ const rect=stage.getBoundingClientRect(), ratio=Math.min(devicePixelRatio||1,2); canvas.width=Math.round(rect.width*ratio); canvas.height=Math.round(rect.height*ratio); ctx.setTransform(ratio,0,0,ratio,0,0); draw(); }
       function audioContext(){ if(!audio){ const Audio=window.AudioContext||window.webkitAudioContext; if(Audio) audio=new Audio(); } if(audio?.state==='suspended') audio.resume(); return audio; }
       function tone(freq,duration,wave='sine',volume=.06,at){ if(!soundOn)return; const ac=audioContext(); if(!ac)return; const when=at??ac.currentTime; const osc=ac.createOscillator(), gain=ac.createGain(); osc.type=wave; osc.frequency.setValueAtTime(freq,when); gain.gain.setValueAtTime(volume,when); gain.gain.exponentialRampToValueAtTime(.001,when+duration); osc.connect(gain); gain.connect(ac.destination); osc.start(when); osc.stop(when+duration); }
       function beat(){ const ac=audioContext(); if(!ac)return; const t=ac.currentTime; const step=beatCount%4; if(step===0){ tone(92,.16,'sine',.16,t); tone(46,.18,'triangle',.11,t); } else if(step===2){ tone(180,.07,'triangle',.04,t); } tone(step===2?660:step===0?330:440,.055,'square',step===2?.025:.014,t); if(beatCount%2===1) tone(1200,.025,'triangle',.009,t); beatCount++; }
       function startMusic(){ stopMusic(); beatCount=0; beat(); musicTimer=setInterval(beat,60000/track.bpm); }
       function stopMusic(){ if(musicTimer){clearInterval(musicTimer);musicTimer=null;} }
-      function jump(){ if(state==='ready'){startRun();if(gameMode==='cube')velocity=jumpVelocity();tone(520,.09,'sine',.035);return;} if(state==='running'&&gameMode==='cube'&&jumpY<=platformHeight+1){velocity=jumpVelocity();platformHeight=0;platformObject=null;tone(520,.09,'sine',.035);} else if(state==='running'&&gameMode==='ball'&&ballOnSurface){ballGravity*=-1;velocity=0;ballOnSurface=false;tone(520,.09,'sine',.035);} else if(state==='dead'||state==='won')startRun(); }
-      function startRun(){ audioContext(); state='running'; position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; gameMode='cube'; ballGravity=1; ballOnSurface=false; portalSafeUntil=0; lastTime=performance.now(); objects.forEach(item=>{if(item.type!=='orb')item.passed=false;}); $('modeText').textContent='CUBE'; overlay.hidden=true; startMusic(); requestAnimationFrame(loop); }
+      function jump(){ if(state==='ready'){startRun();if(gameMode==='cube')velocity=jumpVelocity();tone(520,.09,'sine',.035);return;} if(state==='running'&&gameMode==='cube'&&jumpY<=platformHeight+1){velocity=jumpVelocity();platformHeight=0;platformObject=null;tone(520,.09,'sine',.035);} else if(state==='running'&&gameMode==='ball'&&ballOnSurface&&!ballJustFlipped){ballGravity*=-1;velocity=0;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);} else if(state==='dead'||state==='won')startRun(); }
+      function startRun(){ audioContext(); state='running'; position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; gameMode='cube'; ballGravity=1; ballOnSurface=false; ballJustFlipped=false; portalSafeUntil=0; lastTime=performance.now(); objects.forEach(item=>{if(item.type!=='orb')item.passed=false;}); $('modeText').textContent='CUBE'; overlay.hidden=true; startMusic(); requestAnimationFrame(loop); }
       function stopRun(won){ if(state!=='running')return; jumpHeld=false; state=won?'won':'dead'; stopMusic(); const percent=Math.min(100,Math.floor(position/track.length*100)); if(percent>bests[levelIndex]){bests[levelIndex]=percent;localStorage.setItem('pulseRunnerBests',JSON.stringify(bests));} $('bestValue').textContent=`${bests[levelIndex]}%`; $('messageTitle').textContent=won?'LEVEL CLEAR!':'CRASH!'; $('messageText').textContent=won?`Stark gelaufen. ${track.name} ist geschafft.`:`${percent}% geschafft. Der Beat wartet auf deinen nächsten Versuch.`; startButton.textContent=won?'NOCHMAL SPIELEN':'ERNEUT VERSUCHEN'; $('progressText').textContent=percent; $('progressBar').style.width=`${percent}%`; overlay.hidden=false; draw(); }
       function loop(now){ if(state!=='running')return; const dt=Math.min((now-lastTime)/1000,.033); lastTime=now; update(dt); draw(); if(state==='running')requestAnimationFrame(loop); }
       function update(dt){
@@ -137,7 +137,7 @@
         const px=position+canvas.clientWidth*playerScreenX;
         const size=Math.max(22,Math.min(34,canvas.clientHeight*.085));
         const previousJumpY=jumpY;
-        for(const item of objects){if(item.type.endsWith('Portal')&&item.x-px>-size&&item.x-px<size*1.5){if(item.type==='shipPortal'&&gameMode!=='ship'){gameMode='ship';jumpHeld=false;platformHeight=0;platformObject=null;velocity=0;portalSafeUntil=position+400;$('modeText').textContent='SHIP';tone(660,.12,'triangle',.04);}else if(item.type==='ballPortal'&&gameMode!=='ball'){gameMode='ball';jumpHeld=false;ballGravity=1;ballOnSurface=true;platformHeight=0;platformObject=null;velocity=0;jumpY=0;portalSafeUntil=position+500;$('modeText').textContent='BALL';tone(660,.12,'triangle',.04);}else if(item.type==='cubePortal'&&gameMode!=='cube'){gameMode='cube';jumpHeld=false;platformHeight=0;platformObject=null;ballGravity=1;ballOnSurface=false;portalSafeUntil=position+300;$('modeText').textContent='CUBE';tone(660,.12,'triangle',.04);}}}
+        for(const item of objects){if(item.type.endsWith('Portal')&&item.x-px>-size&&item.x-px<size*1.5){if(item.type==='shipPortal'&&gameMode!=='ship'){gameMode='ship';jumpHeld=false;platformHeight=0;platformObject=null;velocity=0;portalSafeUntil=position+400;$('modeText').textContent='SHIP';tone(660,.12,'triangle',.04);}else if(item.type==='ballPortal'&&gameMode!=='ball'){gameMode='ball';jumpHeld=false;ballJustFlipped=false;ballGravity=1;ballOnSurface=true;platformHeight=0;platformObject=null;velocity=0;jumpY=0;portalSafeUntil=position+500;$('modeText').textContent='BALL';tone(660,.12,'triangle',.04);}else if(item.type==='cubePortal'&&gameMode!=='cube'){gameMode='cube';jumpHeld=false;platformHeight=0;platformObject=null;ballGravity=1;ballOnSurface=false;portalSafeUntil=position+300;$('modeText').textContent='CUBE';tone(660,.12,'triangle',.04);}}}
         if(gameMode==='cube'){
           if(jumpY>platformHeight||velocity>0){jumpY+=velocity*dt;velocity-=gravity*dt;if(jumpY<platformHeight){jumpY=platformHeight;velocity=0;}}
         }else if(gameMode==='ship'){
@@ -148,8 +148,8 @@
           if(!ballOnSurface)velocity-=ballGravity*gravity*.72*dt;
           jumpY+=velocity*dt;
           ballOnSurface=false;
-          if(jumpY<0){jumpY=0;velocity=0;ballOnSurface=true;}
-          if(jumpY>size*5.2){jumpY=size*5.2;velocity=0;ballOnSurface=true;}
+          if(jumpY<0){jumpY=0;velocity=0;ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
+          if(jumpY>size*5.2){jumpY=size*5.2;velocity=0;ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
         }
         if(platformObject&&(px+size<=platformObject.x||px>=platformObject.x+size*1.05*(platformObject.segments||1))){platformObject=null;platformHeight=0;}
         for(const item of objects){
@@ -166,7 +166,7 @@
             if(horizontalOverlap&&verticalOverlap){
               jumpY=blockHeight;
               velocity=0;
-              if(gameMode==='ball')ballOnSurface=true;
+              if(gameMode==='ball'){ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
             }
             continue;
           }
@@ -196,7 +196,7 @@
       window.addEventListener('pointerup',()=>{jumpHeld=false;});
       window.addEventListener('pointercancel',()=>{jumpHeld=false;});
       window.addEventListener('keydown',event=>{if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();jumpHeld=true;if(!event.repeat)jump();}if(event.code==='KeyR'){event.preventDefault();jumpHeld=false;if(state==='running')stopRun(false);restart();}});
-      window.addEventListener('keyup',event=>{if(['Space','ArrowUp','KeyW'].includes(event.code))jumpHeld=false;});
+      window.addEventListener('keyup',event=>{if(['Space','ArrowUp','KeyW'].includes(event.code)){jumpHeld=false;ballJustFlipped=false;}});
       window.addEventListener('blur',()=>{jumpHeld=false;});
       $('audioButton').addEventListener('click',()=>{soundOn=!soundOn;$('audioButton').style.color=soundOn?'var(--lime)':'var(--muted)';if(!soundOn)stopMusic();else if(state==='running')startMusic();});
       $('fullButton').addEventListener('click',()=>{if(!document.fullscreenElement) $('shell').requestFullscreen?.();else document.exitFullscreen?.();});
