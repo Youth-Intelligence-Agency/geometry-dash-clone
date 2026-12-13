@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101522">
+  <title>Pulse Runner</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+    :root { color-scheme: dark; --bg:#101522; --panel:#171e2b; --line:#30394a; --text:#edf3ff; --muted:#8793a7; --lime:#c8ff55; --cyan:#54e4ed; --pink:#ff718f; --display:'Space Grotesk',sans-serif; --mono:'Space Mono',monospace; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; color:var(--text); font-family:var(--mono); background:linear-gradient(135deg,#101522 0%,#151b2a 52%,#102326 100%); }
+    button { color:inherit; font:inherit; }
+    .shell { max-width:1420px; margin:auto; padding:0 30px 34px; }
+    header { height:72px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; }
+    .brand { display:flex; align-items:center; gap:11px; font:700 18px var(--display); letter-spacing:1px; }
+    .mark { width:24px; height:24px; display:grid; place-items:center; background:var(--lime); color:#101522; transform:rotate(45deg); font:700 13px var(--display); }
+    .mark span { transform:rotate(-45deg); }
+    .meta { color:var(--muted); font-size:10px; letter-spacing:1px; text-transform:uppercase; display:flex; align-items:center; gap:16px; }
+    .audio-toggle,.fullscreen { width:34px; height:32px; border:1px solid var(--line); background:transparent; cursor:pointer; }
+    .audio-toggle:hover,.fullscreen:hover { border-color:var(--lime); color:var(--lime); }
+    main { padding-top:26px; }
+    .heading { display:flex; justify-content:space-between; align-items:end; margin-bottom:18px; }
+    .eyebrow { color:var(--lime); font-size:9px; letter-spacing:2px; text-transform:uppercase; }
+    h1 { margin:6px 0 0; font:700 clamp(30px,5vw,48px)/.95 var(--display); letter-spacing:0; }
+    .heading-note { color:var(--muted); font-size:10px; line-height:1.9; text-align:right; }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:15px; }
+    .play-area { min-width:0; }
+    .stage { position:relative; border:1px solid var(--line); background:#121a25; aspect-ratio:1.8/1; min-height:320px; max-height:650px; overflow:hidden; }
+    canvas { display:block; width:100%; height:100%; touch-action:manipulation; }
+    .overlay { position:absolute; inset:0; display:grid; place-items:center; background:#0b1019b8; text-align:center; backdrop-filter:blur(4px); }
+    .overlay[hidden] { display:none; }
+    .modal { display:grid; justify-items:center; gap:13px; padding:20px; }
+    .modal strong { font:700 clamp(34px,6vw,58px)/.95 var(--display); }
+    .modal span { max-width:380px; color:#bac5d6; font-size:10px; line-height:1.8; }
+    .primary { border:0; padding:12px 23px; color:#111821; background:var(--lime); font:700 15px var(--display); text-transform:uppercase; cursor:pointer; }
+    .primary:hover { background:#e1ff9d; }
+    .stage-top { position:absolute; z-index:1; top:14px; left:16px; right:16px; display:flex; justify-content:space-between; align-items:start; pointer-events:none; text-transform:uppercase; font-size:9px; letter-spacing:1px; text-shadow:0 1px 5px #080c12; }
+    .stage-top strong { display:block; margin-top:5px; font:700 20px var(--display); }
+    .percent { color:var(--lime); text-align:right; }
+    .bar { position:absolute; z-index:2; height:3px; left:0; right:0; bottom:0; background:#303949; }
+    .bar span { display:block; width:0; height:100%; background:var(--lime); transition:width .1s linear; }
+    .stage-foot { min-height:43px; display:flex; align-items:center; justify-content:space-between; gap:12px; border:1px solid var(--line); border-top:0; padding:0 13px; color:var(--muted); font-size:9px; text-transform:uppercase; }
+    .keyhelp { display:flex; align-items:center; gap:7px; }
+    kbd { min-width:23px; padding:3px 5px; border:1px solid #3a4558; color:#d5deeb; text-align:center; font:9px var(--mono); }
+    .side { border:1px solid var(--line); background:var(--panel); padding:16px; }
+    .label { display:flex; justify-content:space-between; color:var(--muted); font-size:9px; letter-spacing:1.2px; text-transform:uppercase; margin-bottom:11px; }
+    .label span:last-child { color:var(--lime); }
+    .level-list { display:grid; gap:6px; }
+    .level { display:grid; grid-template-columns:30px 1fr auto; align-items:center; gap:9px; min-height:52px; border:1px solid transparent; background:#1b2331; padding:7px 9px; text-align:left; cursor:pointer; }
+    .level:hover { border-color:#586579; }
+    .level.active { border-color:var(--lime); background:#232d36; }
+    .level-number { color:var(--muted); font-size:10px; }
+    .level strong { display:block; font:700 13px var(--display); }
+    .level small { display:block; margin-top:3px; color:var(--muted); font-size:8px; }
+    .level .bpm { color:var(--cyan); font-size:9px; }
+    .divider { height:1px; background:var(--line); margin:16px 0; }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .stat small { display:block; color:var(--muted); font-size:8px; letter-spacing:1px; text-transform:uppercase; }
+    .stat strong { display:block; margin-top:4px; font:700 23px var(--display); }
+    .hint { margin:18px 0 0; color:var(--muted); font-size:9px; line-height:1.8; }
+    .hint b { color:#dbe4f3; font-weight:400; }
+    @media (max-width:760px) {
+      .shell { padding:0 13px 22px; } header { height:60px; } .meta { gap:8px; font-size:8px; } .heading-note { display:none; } main { padding-top:18px; }
+      .layout { grid-template-columns:1fr; gap:10px; } .stage { aspect-ratio:1.25/1; min-height:285px; max-height:62vh; } .side { padding:12px; }
+      .level-list { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; } .level { grid-template-columns:1fr auto; gap:3px; padding:7px; } .level-number { display:none; } .level strong { font-size:11px; } .level small { font-size:7px; } .level .bpm { font-size:8px; }
+      .side > .divider,.stats,.hint { display:none; } .stage-foot { font-size:8px; padding:0 8px; }
+    }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition-duration:.01ms!important; } }
+  </style>
+</head>
+<body>
+  <div class="shell" id="shell">
+    <header><div class="brand"><span class="mark"><span>P</span></span> PULSE RUNNER</div><div class="meta"><span>ORIGINAL RHYTHM RUN</span><button class="audio-toggle" id="audioButton" type="button" title="Musik umschalten" aria-label="Musik umschalten">♫</button><button class="fullscreen" id="fullButton" type="button" title="Vollbild" aria-label="Vollbild">⛶</button></div></header>
+    <main>
+      <div class="heading"><div><div class="eyebrow">Rhythm challenge / 01</div><h1>FIND THE PULSE.</h1></div><div class="heading-note">SPRINGE IM TAKT. BLEIB IM FLOW.<br>DEIN NÄCHSTER VERSUCH IST NUR EINEN BEAT ENTFERNT.</div></div>
+      <div class="layout">
+        <section class="play-area" aria-label="Spielbereich">
+          <div class="stage" id="stage"><canvas id="game" aria-label="Rhythmus-Plattformspiel"></canvas>
+            <div class="stage-top"><div>JETZT LÄUFT<strong id="stageName">NEON HARBOR</strong></div><div class="percent"><span id="modeText">CUBE</span><br><span id="progressText">0</span>% FORTSCHRITT</div></div>
+            <div class="bar"><span id="progressBar"></span></div>
+            <div class="overlay" id="overlay"><div class="modal"><strong id="messageTitle">READY?</strong><span id="messageText">Cube springt, Ship steigt beim Halten, Ball kippt beim Tastendruck die Schwerkraft. Leertaste, Pfeil oben oder Touch nutzen.</span><button class="primary" id="startButton">RUN STARTEN</button></div></div>
+          </div>
+          <div class="stage-foot"><div class="keyhelp"><kbd>SPACE</kbd><kbd>↑</kbd><span>SPRINGEN</span><kbd style="margin-left:7px">R</kbd><span>NEUSTART</span></div><span id="attempts">VERSUCH 01</span></div>
+        </section>
+        <aside class="side">
+          <div class="label"><span>Strecke wählen</span><span>07 LEVEL</span></div><div class="level-list" id="levels"></div>
+          <div class="divider"></div><div class="label"><span>Persönliche Bestleistung</span><span id="bestLevel">LEVEL 01</span></div>
+          <div class="stats"><div class="stat"><small>Bestwert</small><strong id="bestValue">0%</strong></div><div class="stat"><small>Versuche</small><strong id="attemptValue">01</strong></div></div>
+          <p class="hint">Der Beat wird live aus synthetischen Sounds erzeugt. Alle Strecken und Klänge sind eigens für dieses Spiel erstellt.</p>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <script>
+    (() => {
+      const tracks = [
+        { name:'NEON HARBOR', style:'SYNTH / 112 BPM / 1X', bpm:112, speed:270, length:4900, colors:['#102b3b','#1a5864','#59e2df','#c8ff55'], pattern:['s','s','b','s','s','s','b','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s','s','b','s','s','s','s','s','b','s','s','s','s','b','s','s','s'] },
+        { name:'CIRCUIT BREAKER', style:'ELECTRO / 128 BPM / 1X', bpm:128, speed:270, length:5300, colors:['#2a1839','#62305e','#fa75b8','#66f2da'], pattern:['s','b','s','s','b','s','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b'] },
+        { name:'SOLAR FLARE', style:'BREAKS / 140 BPM / 1X', bpm:140, speed:270, length:5700, colors:['#382218','#774027','#ffba52','#ffe879'], pattern:['b','s','s','b','s','b','s','s','s','b','s','s','b','s','b','s','s','b','s','s','s','b','b','s','s','b','s','b','s','s','b','s','b','s','s','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b'] },
+        { name:'VOLTAGE LOCK', style:'CUBE / SHIP / BALL / 150 BPM', bpm:150, speed:270, length:6200, colors:['#20152f','#513b79','#8b7cff','#ff83c2'], layout:'voltage', pattern:['s','b','s','s','b','s','s','b','s','s','s','b','s','b','s','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','s','b'] },
+        { name:'STEP SIGNAL', style:'ORIGINAL SOUNDTRACK / 128 BPM', bpm:128, speed:270, length:6500, colors:['#082a32','#16717d','#50e4d4','#ffd166'], layout:'stepSignal', pattern:['s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b','s','s','b'] },
+        { name:'CLUB PULSE', style:'ORIGINAL SOUNDTRACK / 142 BPM', bpm:142, speed:270, length:6900, colors:['#30102f','#7d245f','#ff5d9e','#68f0d1'], layout:'clubPulse', pattern:['b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b','s','s','b','s','b'] },
+        { name:'LIGHT VECTOR', style:'ORIGINAL SOUNDTRACK / 160 BPM', bpm:160, speed:270, length:7200, colors:['#10213a','#2858a5','#7fc8ff','#d7ff77'], layout:'lightVector', pattern:['s','b','s','b','s','s','b','s','b','s','b','s','s','b','s','b','s','b','s','s','b','s','b','s','b','s','s','b','s','b','s','b','s','s','b','s','b','s','b','s','s','b','s','b','s','b','s','s','b','s','b','s','b','s','s','b','s','b','s','b','s','s','b','s','b','s','b','s','s','b'] }
+      ];
+      const canvas=document.getElementById('game'), ctx=canvas.getContext('2d'), stage=document.getElementById('stage');
+      const overlay=document.getElementById('overlay'), startButton=document.getElementById('startButton');
+      const levelsEl=document.getElementById('levels');
+      let levelIndex=0, track=tracks[0], objects=[], state='ready', position=0, jumpY=0, velocity=0, platformHeight=0, platformObject=null, jumpHeld=false, ballJustFlipped=false, gameMode='cube', ballGravity=1, ballOnSurface=false, portalSafeUntil=0, lastTime=0, audio=null, musicTimer=null, beatCount=0, soundOn=true, attempts=1, particles=[];
+      const gravity=1900, playerScreenX=.23;
+      const jumpVelocity=()=>Math.sqrt(5.5*gravity*Math.max(22,Math.min(34,canvas.clientHeight*.085)));
+      const bests=JSON.parse(localStorage.getItem('pulseRunnerBests')||'[0,0,0,0,0,0,0]');
+      while(bests.length<7)bests.push(0);
+      const $=id=>document.getElementById(id);
+      function buildLevels(){
+        levelsEl.innerHTML=tracks.map((item,index)=>`<button class="level${index===levelIndex?' active':''}" data-level="${index}"><span class="level-number">0${index+1}</span><span><strong>${item.name}</strong><small>${item.style}</small></span><span class="bpm">${item.bpm}</span></button>`).join('');
+        levelsEl.querySelectorAll('[data-level]').forEach(button=>button.addEventListener('click',()=>selectLevel(Number(button.dataset.level))));
+      }
+      function buildObjects(){
+        objects=[];
+        if(track.layout==='voltage'){
+          [[820,0,1],[980,1,2],[1140,2,2],[1300,1,2],[1460,2,3],[1620,1,2]].forEach(([x,y,segments])=>objects.push({type:'block',x,y,segments,passed:false}));
+          [620,740,900,1060,1220,1380,1540].forEach((x,index)=>objects.push({type:'spike',x,y:index%3===0?1:0,side:index%3===0?'top':'bottom',passed:false}));
+          [[1580,1,2],[1740,2,2],[1920,1,3],[2100,2,2],[2280,1,2],[2460,2,3],[2640,1,2]].forEach(([x,y,segments])=>objects.push({type:'block',x,y,segments,passed:false}));
+          [1540,1660,1800,1960,2160,2320,2480,2660].forEach((x,index)=>objects.push({type:'spike',x,y:index%2?'bottom':'top',side:index%2?'bottom':'top',passed:false}));
+          [[2780,1,2],[2940,2,2],[3100,1,3],[3260,2,2],[3420,1,2],[3580,2,3],[3740,1,2],[3900,2,2]].forEach(([x,y,segments])=>objects.push({type:'block',x,y,segments,passed:false}));
+          [2760,2900,3060,3220,3380,3540,3700,3860].forEach((x,index)=>objects.push({type:'spike',x,y:index%2?'bottom':'top',side:index%2?'bottom':'top',passed:false}));
+          [[4060,1,2],[4220,2,2],[4380,3,2],[4540,2,3],[4700,1,2],[4860,2,2],[5020,1,3],[5180,2,2],[5340,1,2],[5500,2,3],[5660,1,2],[5820,2,2]].forEach(([x,y,segments])=>objects.push({type:'block',x,y,segments,passed:false}));
+          [4020,4160,4320,4480,4640,4800,4960,5120,5280,5440,5600,5760,5920].forEach((x,index)=>objects.push({type:'spike',x,y:index%2?'bottom':'top',side:index%2?'bottom':'top',passed:false}));
+          objects.push({type:'shipPortal',x:1780,passed:true});
+          objects.push({type:'ballPortal',x:2700,passed:true});
+          objects.push({type:'cubePortal',x:3980,passed:true});
+        }else if(track.layout==='stepSignal'||track.layout==='clubPulse'||track.layout==='lightVector'){
+          const beatDistance=60*track.speed/track.bpm;
+          const intensity=track.layout==='lightVector'?3:track.layout==='clubPulse'?2:1;
+          const cubeEnd=track.layout==='lightVector'?1750:track.layout==='clubPulse'?1900:1600;
+          const shipEnd=track.layout==='lightVector'?3500:track.layout==='clubPulse'?3900:3300;
+          const ballEnd=track.layout==='lightVector'?5200:track.layout==='clubPulse'?5400:4800;
+
+          for(let beatIndex=2,x=620;x<cubeEnd;x+=beatDistance* (beatIndex%2===0?1:1.35),beatIndex++){
+            objects.push({type:beatIndex%4===1?'block':'spike',x,y:beatIndex%6===0?1:0,segments:beatIndex%4===1?2:1,passed:false});
+          }
+          for(let beatIndex=0,x=cubeEnd+120;x<shipEnd;x+=beatDistance*(beatIndex%3===0?1.25:1),beatIndex++){
+            objects.push({type:beatIndex%2===0?'spike':'block',x,y:beatIndex%3===0?2:beatIndex%3===1?1:3,side:beatIndex%2===0?(beatIndex%4===0?'top':'bottom'):'bottom',segments:beatIndex%2===0?1:2,passed:false});
+          }
+          for(let beatIndex=0,x=shipEnd+120;x<ballEnd;x+=beatDistance*1.15,beatIndex++){
+            objects.push({type:'block',x,y:beatIndex%4===0?3:beatIndex%4===1?1:beatIndex%4===2?2:0,segments:intensity===3?2:3,passed:false});
+          }
+          for(let beatIndex=0,x=ballEnd+100;x<track.length-300;x+=beatDistance*(beatIndex%3===0?1.1:1.35),beatIndex++){
+            objects.push({type:beatIndex%4===1?'block':'spike',x,y:beatIndex%5===0?2:0,segments:beatIndex%4===1?2:1,passed:false});
+          }
+
+          objects.push({type:'shipPortal',x:cubeEnd,passed:true});
+          objects.push({type:'ballPortal',x:shipEnd,passed:true});
+          objects.push({type:'cubePortal',x:ballEnd,passed:true});
+        }else{
+          const obstaclePattern=track.pattern.filter((_,index)=>index%6===0).map((type,index)=>index%2===1||type==='b'?'block':'spike');
+          const spacing=track.length/(obstaclePattern.length+2);
+          obstaclePattern.forEach((type,index)=>objects.push({type,x:460+index*spacing,segments:type==='block'?3:1,passed:false}));
+          objects.push({type:'shipPortal',x:800,passed:true});
+          objects.push({type:'ballPortal',x:1900,passed:true});
+          objects.push({type:'cubePortal',x:3300,passed:true});
+        }
+        for(let i=0;i<18;i++) objects.push({type:'orb',x:600+i*235,passed:true,offset:Math.sin(i*2.7)*26});
+        objects.sort((a,b)=>a.x-b.x);
+      }
+      function selectLevel(index){ stopMusic(); jumpHeld=false; ballJustFlipped=false; gameMode='cube'; ballGravity=1; ballOnSurface=false; portalSafeUntil=0; state='ready'; levelIndex=index; track=tracks[index]; $('stageName').textContent=track.name; $('modeText').textContent='CUBE'; $('bestLevel').textContent=`LEVEL 0${index+1}`; $('bestValue').textContent=`${bests[index]}%`; $('messageTitle').textContent='READY?'; $('messageText').textContent=track.layout==='voltage'?'Eigenes Multi-Modus-Level: Cube-Intro, Ship-Strecke, Ball-Gravitationswechsel und Cube-Finale.':'Ein eigener Rhythmus, drei neue Strecken. Springe mit Leertaste, Pfeil nach oben, Mausklick oder Touch.'; startButton.textContent='RUN STARTEN'; overlay.hidden=false; $('progressText').textContent='0'; $('progressBar').style.width='0%'; buildLevels(); buildObjects(); position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; draw(); }
+      function resize(){ const rect=stage.getBoundingClientRect(), ratio=Math.min(devicePixelRatio||1,2); canvas.width=Math.round(rect.width*ratio); canvas.height=Math.round(rect.height*ratio); ctx.setTransform(ratio,0,0,ratio,0,0); draw(); }
+      function audioContext(){ if(!audio){ const Audio=window.AudioContext||window.webkitAudioContext; if(Audio) audio=new Audio(); } if(audio?.state==='suspended') audio.resume(); return audio; }
+      function tone(freq,duration,wave='sine',volume=.06,at){ if(!soundOn)return; const ac=audioContext(); if(!ac)return; const when=at??ac.currentTime; const osc=ac.createOscillator(), gain=ac.createGain(); osc.type=wave; osc.frequency.setValueAtTime(freq,when); gain.gain.setValueAtTime(volume,when); gain.gain.exponentialRampToValueAtTime(.001,when+duration); osc.connect(gain); gain.connect(ac.destination); osc.start(when); osc.stop(when+duration); }
+      function beat(){
+        const ac=audioContext(); if(!ac)return;
+        const t=ac.currentTime, step=beatCount%4, bar=beatCount%16;
+        if(track.layout==='stepSignal'){
+          tone(step===0?110:150,.11,step===0?'sine':'triangle',step===0?.15:.05,t);
+          tone([220,261.6,329.6,392][step],.12,'square',.025,t);
+        }else if(track.layout==='clubPulse'){
+          tone(step===0?98:124,.14,step===0?'sine':'triangle',step===0?.17:.055,t);
+          tone([196,246.9,293.7,369.9][step],.09,'sawtooth',.018,t);
+          if(bar>10)tone(493.9,.06,'square',.018,t);
+        }else if(track.layout==='lightVector'){
+          tone(step===0?130.8:174.6,.09,'square',.035,t);
+          tone([261.6,329.6,392,523.2][step],.08,'triangle',.025,t);
+          if(step%2===1)tone(784,.025,'square',.012,t);
+        }else{
+          if(step===0){tone(92,.16,'sine',.16,t);tone(46,.18,'triangle',.11,t);}else if(step===2)tone(180,.07,'triangle',.04,t);
+          tone(step===2?660:step===0?330:440,.055,'square',step===2?.025:.014,t);
+          if(beatCount%2===1)tone(1200,.025,'triangle',.009,t);
+        }
+        beatCount++;
+      }
+      function startMusic(){ stopMusic(); beatCount=0; beat(); musicTimer=setInterval(beat,60000/track.bpm); }
+      function stopMusic(){ if(musicTimer){clearInterval(musicTimer);musicTimer=null;} }
+      function jump(){ if(state==='ready'){startRun();if(gameMode==='cube')velocity=jumpVelocity();tone(520,.09,'sine',.035);return;} if(state==='running'&&gameMode==='cube'&&jumpY<=platformHeight+1){velocity=jumpVelocity();platformHeight=0;platformObject=null;tone(520,.09,'sine',.035);} else if(state==='running'&&gameMode==='ball'&&ballOnSurface&&!ballJustFlipped){ballGravity*=-1;velocity=0;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);} else if(state==='dead'||state==='won')startRun(); }
+      function startRun(){ audioContext(); state='running'; position=0; jumpY=0; velocity=0; platformHeight=0; platformObject=null; gameMode='cube'; ballGravity=1; ballOnSurface=false; ballJustFlipped=false; portalSafeUntil=0; lastTime=performance.now(); objects.forEach(item=>{if(item.type!=='orb')item.passed=false;}); $('modeText').textContent='CUBE'; overlay.hidden=true; startMusic(); requestAnimationFrame(loop); }
+      function stopRun(won){ if(state!=='running')return; jumpHeld=false; state=won?'won':'dead'; stopMusic(); const percent=Math.min(100,Math.floor(position/track.length*100)); if(percent>bests[levelIndex]){bests[levelIndex]=percent;localStorage.setItem('pulseRunnerBests',JSON.stringify(bests));} $('bestValue').textContent=`${bests[levelIndex]}%`; $('messageTitle').textContent=won?'LEVEL CLEAR!':'CRASH!'; $('messageText').textContent=won?`Stark gelaufen. ${track.name} ist geschafft.`:`${percent}% geschafft. Der Beat wartet auf deinen nächsten Versuch.`; startButton.textContent=won?'NOCHMAL SPIELEN':'ERNEUT VERSUCHEN'; $('progressText').textContent=percent; $('progressBar').style.width=`${percent}%`; overlay.hidden=false; draw(); }
+      function loop(now){ if(state!=='running')return; const dt=Math.min((now-lastTime)/1000,.033); lastTime=now; update(dt); draw(); if(state==='running')requestAnimationFrame(loop); }
+      function update(dt){
+        position+=track.speed*dt;
+        const px=position+canvas.clientWidth*playerScreenX;
+        const size=Math.max(22,Math.min(34,canvas.clientHeight*.085));
+        const previousJumpY=jumpY;
+        for(const item of objects){if(item.type.endsWith('Portal')&&item.x-px>-size&&item.x-px<size*1.5){if(item.type==='shipPortal'&&gameMode!=='ship'){gameMode='ship';jumpHeld=false;platformHeight=0;platformObject=null;velocity=0;portalSafeUntil=position+400;$('modeText').textContent='SHIP';tone(660,.12,'triangle',.04);}else if(item.type==='ballPortal'&&gameMode!=='ball'){gameMode='ball';jumpHeld=false;ballJustFlipped=false;ballGravity=1;ballOnSurface=true;platformHeight=0;platformObject=null;velocity=0;jumpY=0;portalSafeUntil=position+500;$('modeText').textContent='BALL';tone(660,.12,'triangle',.04);}else if(item.type==='cubePortal'&&gameMode!=='cube'){gameMode='cube';jumpHeld=false;platformHeight=0;platformObject=null;ballGravity=1;ballOnSurface=false;portalSafeUntil=position+300;$('modeText').textContent='CUBE';tone(660,.12,'triangle',.04);}}}
+        if(gameMode==='cube'){
+          if(jumpY>platformHeight||velocity>0){jumpY+=velocity*dt;velocity-=gravity*dt;if(jumpY<platformHeight){jumpY=platformHeight;velocity=0;}}
+        }else if(gameMode==='ship'){
+          velocity+=((jumpHeld?gravity*1.05:-gravity*.72))*dt;
+          jumpY+=velocity*dt;
+          if(jumpY<0){jumpY=0;velocity=Math.max(velocity,80);}if(jumpY>size*7.2){jumpY=size*7.2;velocity=Math.min(velocity,-80);}
+        }else if(gameMode==='ball'){
+          if(!ballOnSurface)velocity-=ballGravity*gravity*.72*dt;
+          jumpY+=velocity*dt;
+          ballOnSurface=false;
+          if(jumpY<0){jumpY=0;velocity=0;ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
+          if(jumpY>size*7.2){jumpY=size*7.2;velocity=0;ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
+        }
+        if(platformObject&&(px+size<=platformObject.x||px>=platformObject.x+size*1.05*(platformObject.segments||1))){platformObject=null;platformHeight=0;}
+        for(const item of objects){
+          if(item.type==='orb'||item.type.endsWith('Portal')||position<portalSafeUntil)continue;
+          if(item.type==='spike'){
+            const spikeAtTop=item.side==='top';
+            const overlaps=px+size*.78>item.x&&px+size*.22<item.x+size*1.1;
+            if(spikeAtTop){
+              if(gameMode==='ship'||gameMode==='ball'){
+                const ceilingBase=size*5.2;
+                const ceilingTip=size*3.95;
+                const playerTop=jumpY+size;
+                if(overlaps&&playerTop>ceilingTip&&jumpY<ceilingBase){
+                  const relativeHeight=Math.max(0,Math.min(1,(playerTop-ceilingTip)/(ceilingBase-ceilingTip)));
+                  const triangleHalfWidth=size*.55*(1-relativeHeight);
+                  const playerCenter=px+size*.5;
+                  if(Math.abs(playerCenter-(item.x+size*.55))<triangleHalfWidth+size*.12){stopRun(false);return;}
+                }
+              }
+            }else{
+              const playerBottom=jumpY;
+              const playerCenterX=px+size*.5;
+              const spikeLeft=item.x+size*.14;
+              const spikeRight=item.x+size*.96;
+              const playerOverSpike=playerCenterX>spikeLeft&&playerCenterX<spikeRight&&overlaps;
+              if(playerOverSpike&&playerBottom<size*1.25){stopRun(false);return;}
+            }
+            continue;
+          }
+          if(gameMode==='ship'||gameMode==='ball'){
+            const blockWidth=size*1.05*(item.segments||1);
+            const blockBottom=item.y?size*(item.y||0)*1.12:0;
+            const blockTop=blockBottom+size*1.12;
+            const horizontalOverlap=px+size*.82>item.x&&px+size*.18<item.x+blockWidth;
+            const verticalOverlap=jumpY+size>blockBottom&&jumpY<blockTop&&horizontalOverlap;
+            if(horizontalOverlap&&verticalOverlap){
+              jumpY=blockTop;
+              velocity=0;
+              if(gameMode==='ball'){ballOnSurface=true;if(jumpHeld&&!ballJustFlipped){ballGravity*=-1;ballOnSurface=false;ballJustFlipped=true;tone(520,.09,'sine',.035);}}
+            }
+            continue;
+          }
+          if(gameMode!=='cube')continue;
+          const blockWidth=size*1.05*(item.segments||1);
+          const blockBottom=item.y?size*(item.y||0)*1.12:0;
+          const blockTop=blockBottom+size*1.12;
+          const overlaps=px+size>item.x&&px<item.x+blockWidth;
+          const landed=overlaps&&velocity<0&&previousJumpY>=blockTop&&jumpY<=blockTop;
+          if(landed){jumpY=blockTop;velocity=0;platformHeight=blockTop;platformObject=item;continue;}
+          if(overlaps&&jumpY<blockTop&&jumpY+size>blockBottom){stopRun(false);return;}
+        }
+        if(gameMode==='cube'&&jumpHeld&&state==='running'&&jumpY<=platformHeight+1&&velocity<=0){velocity=jumpVelocity();platformHeight=0;platformObject=null;tone(520,.09,'sine',.035);}
+        if(position>=track.length){position=track.length;stopRun(true);return;} const pct=Math.min(100,Math.floor(position/track.length*100)); $('progressText').textContent=pct; $('progressBar').style.width=`${pct}%`;
+        if(Math.random()<.25)particles.push({x:canvas.clientWidth*playerScreenX+size/2,y:canvas.clientHeight*.78-jumpY+Math.random()*size*.6,life:.45,color:track.colors[2]}); particles=particles.filter(p=>p.life>0); particles.forEach(p=>{p.life-=dt;p.x-=track.speed*dt*.2;}); }
+      function draw(){ const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return; const ground=h*.79, size=Math.max(22,Math.min(34,h*.085)), px=w*playerScreenX, worldX=position+px; const colors=track.colors;
+        ctx.clearRect(0,0,w,h); const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,colors[0]);grad.addColorStop(1,'#111722');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+        ctx.save();ctx.globalAlpha=.16;ctx.strokeStyle=colors[2];ctx.lineWidth=1;const grid=42,shift=-(position*.22%grid);for(let x=shift;x<w;x+=grid){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,ground);ctx.stroke();}for(let y=ground%grid;y<h;y+=grid){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}ctx.restore();
+        for(let i=0;i<7;i++){const x=((i*167-position*.16)%(w+180)+w+180)%(w+180)-90;const bh=35+(i*29%95);ctx.fillStyle=colors[1];ctx.globalAlpha=.32;ctx.fillRect(x,ground-bh,34,bh);ctx.globalAlpha=1;}
+        ctx.fillStyle='#192330';ctx.fillRect(0,ground,w,h-ground);ctx.strokeStyle=colors[2];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,ground);ctx.lineTo(w,ground);ctx.stroke();
+        objects.forEach(item=>{const x=px+item.x-worldX;if(x<-50||x>w+60)return;if(item.type==='spike'){const spikeTop=item.side==='top';const tipY=spikeTop?size*1.25:ground-size*1.25;const baseY=spikeTop?0:ground;const spikeGradient=ctx.createLinearGradient(x,tipY,x+size*1.1,ground);spikeGradient.addColorStop(0,'#ffffff');spikeGradient.addColorStop(.48,'#d7dce5');spikeGradient.addColorStop(1,'#858d9b');ctx.fillStyle=spikeGradient;ctx.shadowColor='#d9e0eb';ctx.shadowBlur=5;ctx.beginPath();if(spikeTop){ctx.moveTo(x,baseY);ctx.lineTo(x+size*.55,tipY);ctx.lineTo(x+size*1.1,baseY);}else{ctx.moveTo(x,baseY);ctx.lineTo(x+size*.55,tipY);ctx.lineTo(x+size*1.1,baseY);}ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#f7f8fb';ctx.lineWidth=1.5;ctx.stroke();if(!spikeTop){ctx.fillStyle='rgba(32,39,50,.48)';ctx.beginPath();ctx.moveTo(x+size*.55,tipY+size*.2);ctx.lineTo(x+size*.68,ground-size*.08);ctx.lineTo(x+size*1.04,ground-size*.08);ctx.closePath();ctx.fill();ctx.strokeStyle='#ffffffcc';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+size*.12,ground-size*.08);ctx.lineTo(x+size*.55,tipY+size*.08);ctx.stroke();}}else if(item.type==='block'){const blockWidth=size*1.05*(item.segments||1);const blockBottom=ground-size*(item.y||0)*1.12-size*1.12;const blockTop=blockBottom+size*1.12;ctx.fillStyle=colors[2];ctx.shadowColor=colors[2];ctx.shadowBlur=8;ctx.fillRect(x,blockBottom,blockWidth,size*1.12);ctx.shadowBlur=0;ctx.fillStyle=colors[3];ctx.fillRect(x,blockTop-4,blockWidth,4);ctx.strokeStyle='#f4f7ff';ctx.lineWidth=1.5;ctx.strokeRect(x+.75,blockBottom+.75,blockWidth-1.5,size*1.12-1.5);for(let segment=1;segment<(item.segments||1);segment++){ctx.beginPath();ctx.moveTo(x+size*1.05*segment,blockBottom+3);ctx.lineTo(x+size*1.05*segment,blockTop-2);ctx.stroke();}}else if(item.type.endsWith('Portal')){const portalColor=item.type==='shipPortal'?'#66f2da':item.type==='ballPortal'?'#ff718f':'#c8ff55';ctx.strokeStyle=portalColor;ctx.fillStyle=portalColor+'22';ctx.lineWidth=3;ctx.shadowColor=portalColor;ctx.shadowBlur=12;ctx.fillRect(x-4,ground-size*3.15,14,size*3.15);ctx.strokeRect(x-4,ground-size*3.15,14,size*3.15);ctx.shadowBlur=0;}else{const y=ground-size*1.5+(item.offset||0);ctx.strokeStyle=colors[3];ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,7+Math.sin(performance.now()/220+x)*2,0,Math.PI*2);ctx.stroke();}});
+        particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3);});ctx.globalAlpha=1;
+        const py=ground-size-jumpY;ctx.save();ctx.translate(px+size/2,py+size/2);ctx.shadowColor=colors[3];ctx.shadowBlur=18;if(gameMode==='cube'){ctx.rotate(state==='running'?position*.004:0);ctx.fillStyle=colors[3];ctx.fillRect(-size/2,-size/2,size,size);ctx.shadowBlur=0;ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.strokeRect(-size/2+4,-size/2+4,size-8,size-8);ctx.fillStyle=colors[0];ctx.fillRect(-size*.19,-size*.12,size*.12,size*.12);ctx.fillRect(size*.08,-size*.12,size*.12,size*.12);}else if(gameMode==='ship'){ctx.rotate(Math.max(-.42,Math.min(.42,velocity/700)));ctx.fillStyle=colors[3];ctx.beginPath();ctx.moveTo(size*.68,0);ctx.lineTo(-size*.42,-size*.38);ctx.lineTo(-size*.18,-size*.08);ctx.lineTo(-size*.58,0);ctx.lineTo(-size*.18,size*.08);ctx.lineTo(-size*.42,size*.38);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();if(jumpHeld){ctx.fillStyle='#ffb86b';ctx.beginPath();ctx.moveTo(-size*.55,-size*.12);ctx.lineTo(-size*.95,0);ctx.lineTo(-size*.55,size*.12);ctx.closePath();ctx.fill();}}else{ctx.fillStyle=colors[3];ctx.beginPath();ctx.arc(0,0,size*.48,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle=colors[0];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-size*.32,0);ctx.lineTo(size*.32,0);ctx.moveTo(0,-size*.32);ctx.lineTo(0,size*.32);ctx.stroke();}ctx.restore();
+        if(state==='running'){ctx.strokeStyle=colors[2]+'66';ctx.beginPath();ctx.moveTo(0,ground+12);ctx.lineTo(w,ground+12);ctx.stroke();}}
+      function restart(){attempts++;$('attempts').textContent=`VERSUCH ${String(attempts).padStart(2,'0')}`;$('attemptValue').textContent=String(attempts).padStart(2,'0');startRun();}
+      startButton.addEventListener('click',()=>{if(state==='ready')startRun();else restart();});
+      canvas.addEventListener('pointerdown',event=>{event.preventDefault();jumpHeld=true;jump();});
+      canvas.addEventListener('pointerleave',()=>{jumpHeld=false;});
+      window.addEventListener('pointerup',()=>{jumpHeld=false;});
+      window.addEventListener('pointercancel',()=>{jumpHeld=false;});
+      window.addEventListener('keydown',event=>{if(['Space','ArrowUp','KeyW'].includes(event.code)){event.preventDefault();jumpHeld=true;if(!event.repeat)jump();}if(event.code==='KeyR'){event.preventDefault();jumpHeld=false;if(state==='running')stopRun(false);restart();}});
+      window.addEventListener('keyup',event=>{if(['Space','ArrowUp','KeyW'].includes(event.code)){jumpHeld=false;ballJustFlipped=false;}});
+      window.addEventListener('blur',()=>{jumpHeld=false;});
+      $('audioButton').addEventListener('click',()=>{soundOn=!soundOn;$('audioButton').style.color=soundOn?'var(--lime)':'var(--muted)';if(!soundOn)stopMusic();else if(state==='running')startMusic();});
+      $('fullButton').addEventListener('click',()=>{if(!document.fullscreenElement) $('shell').requestFullscreen?.();else document.exitFullscreen?.();});
+      window.addEventListener('resize',resize);
+      buildLevels();buildObjects();resize();$('bestValue').textContent=`${bests[0]}%`;draw();
+    })();
+  </script>
+</body>
+</html>
